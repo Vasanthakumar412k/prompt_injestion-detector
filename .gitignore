@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+bge-*-ov/
+llama-*-ov/
+kernel.errors.txt
