@@ -113,7 +113,8 @@ class Agent:
         status("Deciding what to do")
         tool = self.choose_tool(question)
         system = ("You are a helpful assistant. Be brief unless asked for code or "
-                  "detail. Never invent facts about the user's documents or company.")
+                  "detail. If you are asked about a project, company or person "
+                  "you don't know, say you don't know. Never guess details.")
         context, note = "", "General answer (not from your files)"
 
         if tool == "LIST":
@@ -124,7 +125,7 @@ class Agent:
                          if Path(n).stem.lower() in question.lower()), list(self.files)[-1])
             context = "\n".join(self.files[name][0])[:4000]
             note = f"Tool: summary of the beginning of {name}"
-        elif tool == "SEARCH":
+        elif self.files:
             status("Searching your files")
             store = VectorStore()
             for name, (chunks, vectors) in self.files.items():
