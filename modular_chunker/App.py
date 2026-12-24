@@ -1,10 +1,11 @@
 import queue
 import threading
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
 from agent import Agent
+from workspace import run_task
 
 ctk.set_appearance_mode("dark")
 ACCENT, PANEL, BG = "#6366f1", "#17181c", "#0f1013"
@@ -18,7 +19,7 @@ class App(ctk.CTk):
         self.geometry("980x680")
         self.configure(fg_color=BG)
         self.jobs, self.events = queue.Queue(), queue.Queue()
-        self.agent, self.reply, self.busy = None, None, True
+        self.agent, self.busy, self.folder = None, True, None
 
         self.loader = ctk.CTkFrame(self, fg_color=BG)
         self.loader.place(relwidth=1, relheight=1)
@@ -43,6 +44,13 @@ class App(ctk.CTk):
         self.add_button = ctk.CTkButton(side, text="+ Add files", fg_color=ACCENT,
                                         command=self.pick_files)
         self.add_button.pack(padx=20, fill="x")
+        ctk.CTkButton(side, text="Choose folder", fg_color="#374151",
+                      command=self.pick_folder).pack(padx=20, pady=(10, 0), fill="x")
+        self.agent_mode = ctk.CTkSwitch(side, text="Folder agent", progress_color=ACCENT)
+        self.agent_mode.pack(padx=20, pady=12)
+        self.folder_label = ctk.CTkLabel(side, text="No folder", wraplength=200,
+                                         text_color="gray")
+        self.folder_label.pack(padx=20)
         self.file_list = ctk.CTkLabel(side, text="None yet", width=200,
                                       wraplength=200, justify="left")
         self.file_list.pack(padx=20, pady=16)
@@ -81,6 +89,13 @@ class App(ctk.CTk):
             self.set_busy(True)
             self.jobs.put(("files", paths))
 
+    def pick_folder(self):
+        folder = filedialog.askdirectory()
+        if folder:
+            self.folder = folder
+            self.folder_label.configure(text=folder)
+            self.agent_mode.select()
+
     def send(self):
         question = self.entry.get().strip()
         if not question or self.busy:
@@ -90,7 +105,10 @@ class App(ctk.CTk):
         self.write(f"{question}\n\n")
         self.write("Assistant\n", "who")
         self.set_busy(True)
-        self.jobs.put(("ask", question))
+        if self.agent_mode.get() and self.folder:
+            self.jobs.put(("task", (self.folder, question)))
+        else:
+            self.jobs.put(("ask", question))
 
     # Runs in the background so the window never freezes
     def worker(self):
@@ -101,6 +119,11 @@ class App(ctk.CTk):
         except Exception as error:
             status(f"Could not start: {error}")
             return
+        def confirm(path, content):
+            answer = queue.Queue()
+            self.events.put(("confirm", (path, content, answer)))
+            return answer.get()
+
         self.events.put(("ready", None))
         while True:
             kind, data = self.jobs.get()
@@ -109,6 +132,12 @@ class App(ctk.CTk):
                     self.events.put(("note", self.agent.ask(data, status, emit)))
                 except Exception as error:
                     self.events.put(("note", f"Error: {error}"))
+            elif kind == "task":
+                try:
+                    note = run_task(self.agent, *data, status, emit, confirm)
+                except Exception as error:
+                    note = f"Error: {error}"
+                self.events.put(("note", note))
             else:
                 for path in data:
                     try:
@@ -129,6 +158,11 @@ class App(ctk.CTk):
                 self.loader.destroy()
                 self.loader = None
                 self.set_busy(False)
+            elif kind == "confirm":
+                path, content, answer = data
+                self.write(f"\nProposed {path}:\n{content}\n")
+                answer.put(messagebox.askyesno(
+                    "Save file?", f"Save {path}? The full content is shown in the chat."))
             elif kind == "token":
                 self.write(data)
             elif kind == "note":
