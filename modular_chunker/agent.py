@@ -41,7 +41,7 @@ class Agent:
         self.embedder = Embedder(ROOT_DIR / "bge-base-en-v1.5-int8-ov")
         status("Loading Llama 3.2 3B")
         from generator import Generator
-        self.llm = Generator(ROOT_DIR / "llama-3.2-3b-int4-ov")
+        self.llm = Generator(ROOT_DIR / "Qwen2.5-Coder-3B-Instruct-int4-ov")
         status("Loading injection detector")
         from detector import InjectionDetector
         self.detector = InjectionDetector()

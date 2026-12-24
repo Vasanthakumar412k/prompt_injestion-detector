@@ -4,7 +4,7 @@ from functools import lru_cache
 import huggingface_hub as hf_hub
 import openvino_genai as ov_genai
 
-MODEL_ID = "srang992/Llama-3.2-3B-Instruct-ov-INT4"
+MODEL_ID = "OpenVINO/Qwen2.5-Coder-3B-Instruct-int4-ov"
 
 
 class Generator:

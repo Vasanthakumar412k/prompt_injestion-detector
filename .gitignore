@@ -4,3 +4,4 @@ __pycache__/
 bge-*-ov/
 llama-*-ov/
 kernel.errors.txt
+Qwen*-ov/
